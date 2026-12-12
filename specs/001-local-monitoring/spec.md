@@ -4,6 +4,8 @@
 **Status**: Draft
 **Input**: Einen eigenen RCT-Wechselrichter lokal auslesen und seine Historie auf einem Android-Gerät archivieren.
 
+Für den langfristigen Projektumfang siehe [Produktanforderungen](../../docs/requirements.md).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Live-Daten im Heimnetz sehen (P1)
