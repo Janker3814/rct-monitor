@@ -103,6 +103,7 @@ class _MonitorPageState extends State<_MonitorPage> {
             child: ListenableBuilder(
               listenable: _monitor,
               builder: (context, _) {
+                final localizations = MaterialLocalizations.of(context);
                 final setup = _editing || _monitor.address == null;
                 final reading = _monitor.reading;
                 final busy = _monitor.busy;
@@ -119,7 +120,8 @@ class _MonitorPageState extends State<_MonitorPage> {
                         const SizedBox(height: 12),
                         Text(
                           'Verbinden Sie das Handy mit dem Heim-WLAN. Geben Sie '
-                          'dann die IP-Adresse des Wechselrichters ein.',
+                          'dann die IP-Adresse des Wechselrichters aus der '
+                          'Geräteliste Ihres Routers ein.',
                           style: text.bodyLarge,
                         ),
                         const SizedBox(height: 24),
@@ -165,22 +167,26 @@ class _MonitorPageState extends State<_MonitorPage> {
                             child: const Text('Zurück zur Anlage'),
                           ),
                       ] else ...[
-                        Text(
-                          current
-                              ? 'Aktuelle Leistung'
-                              : 'Letzte bekannte Leistung',
-                          style: text.titleLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          reading == null ? '—' : '${reading.watts.round()} W',
-                          style: text.displayMedium,
-                        ),
-                        if (reading != null)
+                        if (reading == null)
+                          Text('Noch kein Messwert', style: text.titleLarge)
+                        else ...[
                           Text(
-                            'Zuletzt gelesen um ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(reading.time), alwaysUse24HourFormat: true)} Uhr',
+                            current
+                                ? 'Aktuelle Leistung'
+                                : 'Letzte bekannte Leistung',
+                            style: text.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${reading.watts.round()} W',
+                            style: text.displayMedium,
+                          ),
+                          Text(
+                            'Zuletzt gelesen am ${localizations.formatShortDate(reading.time)} '
+                            'um ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(reading.time), alwaysUse24HourFormat: true)} Uhr',
                             style: text.bodyLarge,
                           ),
+                        ],
                         const SizedBox(height: 24),
                       ],
                       Semantics(

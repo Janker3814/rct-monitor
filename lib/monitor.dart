@@ -49,14 +49,15 @@ class Monitor extends ChangeNotifier {
   Future<bool> _update(String address, {bool save = false}) async {
     if (busy || _disposed || !isLocalAddress(address)) return false;
     busy = true;
-    error = null;
     _notify();
 
     try {
       final result = await _read(address);
       if (_disposed) return false;
       if (!save && result.serial != _device?.serial) {
-        error = 'An dieser Adresse antwortet ein anderer Wechselrichter.';
+        error =
+            'Hier antwortet ein anderer Wechselrichter. '
+            'Bitte prüfen Sie die Adresse unter „Verbindung einstellen“.';
         return false;
       }
       if (save) {
@@ -72,14 +73,20 @@ class Monitor extends ChangeNotifier {
         _device = (address: address, serial: result.serial);
       }
       reading = (watts: result.inverterAcWatts, time: DateTime.now());
+      error = null;
       return true;
     } on SocketException {
-      error = 'Keine Verbindung. Ist das Handy im Heim-WLAN?';
+      error =
+          'Keine Verbindung zur Anlage. Prüfen Sie das Heim-WLAN '
+          'und die Adresse des Wechselrichters.';
     } on TimeoutException {
       error =
-          'Der Wechselrichter antwortet nicht. Bitte später erneut versuchen.';
+          'Der Wechselrichter antwortet nicht. Prüfen Sie, ob er '
+          'erreichbar ist, und versuchen Sie es erneut.';
     } on FormatException {
-      error = 'Vom Wechselrichter kamen keine lesbaren Daten.';
+      error =
+          'Die Anlage sendet keine lesbaren Messwerte. '
+          'Bitte prüfen Sie, ob die Adresse zum RCT-Wechselrichter gehört.';
     } on Exception {
       error = 'Die Daten konnten nicht abgerufen werden.';
     } finally {
