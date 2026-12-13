@@ -14,6 +14,7 @@ Anlagenbesitzer verbinden sich per manueller Adresse im Heimnetz und prüfen, ob
 
 1. **Gegeben** ein unterstütztes Gerät im Heimnetz, **wenn** seine Adresse eingegeben wird, **dann** erscheinen Gerätekennung, verfügbare Live-Werte und Zeitpunkt des Abrufs.
 2. **Gegeben** eine unterbrochene Verbindung, **wenn** der Abruf ausfällt, **dann** zeigt die App den Offline-Status und markiert vorhandene Live-Werte als veraltet.
+3. **Gegeben** aktuelle Leistungswerte, **wenn** sich die Richtung am Netz oder an der Batterie ändert, **dann** zeigt der Energiefluss Bezug oder Einspeisung beziehungsweise Laden oder Entladen mit der zugehörigen Leistung an.
 
 ### User Story 2 - Historie nach einer Pause aufholen (P2)
 
@@ -43,6 +44,7 @@ Anlagenbesitzer können importierte Zeiträume nach einem Neustart ohne Netzverb
 - **FR-003** Die App zeigt den Fortschritt des ersten Historienimports, erlaubt Abbruch und Wiederaufnahme und priorisiert aktuelle Daten.
 - **FR-004** Beim Öffnen oder manuellen Aktualisieren schließt die App abrufbare Lücken. Wiederholte Abrufe aktualisieren Punkte ohne Duplikate. Fehlende Werte bleiben als Lücken sichtbar.
 - **FR-005** Das lokale Archiv bleibt nach einem Neustart und ohne Netz zugänglich. Die App zeigt den letzten erfolgreichen Abruf an.
+- **FR-006** Die Live-Ansicht zeigt PV-Erzeugung, Netzbezug oder Einspeisung, Nettolast im Haus sowie Ladezustand, Kapazität und Ladeleistung der Batterie, soweit das Gerät diese Werte liefert. Aktive Flüsse werden in ihrer Richtung animiert. Bei veralteten Werten oder aktivierter Einstellung für reduzierte Bewegung hält die Animation an.
 
 ### Key Entities
 

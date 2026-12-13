@@ -6,8 +6,18 @@ RCT Power Storage DC/AC und Power Inverter sprechen das RCT-Protokoll per TCP, �
 |---|---|---|
 | `0x7924ABD9` | String | Seriennummer |
 | `0x4E49AEC5` | Float32 | AC-Wirkleistung des Wechselrichters in W |
-| `0x400F015B` | Float32 | Batterieleistung in W, positiv für Entladung laut OpenAmpere und evcc |
+| `0x400F015B` | Float32 | Batterieleistung in W, positiv bei Entladung und negativ beim Laden |
 | `0x959930BF` | Float32 | SoC, laut OpenAmpere und evcc als Faktor von 0 bis 1 |
-| `0x91617C58` | Float32 | Netzleistung in W, Vorzeichen am Zielgerät prüfen |
+| `0x91617C58` | Float32 | Netzleistung in W, positiv bei Bezug und negativ bei Einspeisung |
+| `0xDB11855B`, `0x0CB5D21B` | Float32 | Geglättete DC-Leistung der PV-Eingänge A und B in W |
+| `0x1AC87AA0` | Float32 | Last im Haus abzüglich externer Erzeugung in W |
+| `0x663F1452` | UInt8 | Anzahl gemeldeter Batterien |
+| `0xB57B59BD` | Float32 | Vom Batterieregister gemeldete Kapazität in Ah |
 
-Die ersten beiden Objekte sind Bestandteil des Probe. Die AC-Leistung ist als Wechselrichterwert zu beschriften. PV-Erzeugung, Hausverbrauch und Netzleistung benötigen jeweils ihre eigene fachliche Zuordnung. Stationskennung und Live-Daten werden für das eigene explizit gewählte Gerät abgefragt. Für Discovery zuerst Herstellermechanismen und Berechtigungen prüfen und manuelle Adresse als Fallback behalten. [OpenAmpere-Gerätedoku](https://github.com/Gr33ndev/OpenAmpere/blob/5f1f8a15387057e4597f42a4da4ea3d4eec5a01c/docs/devices/rct/power-storage.md)
+Der Probe liest Seriennummer und Wechselrichter-AC-Leistung. Die Android-App liest zusätzlich die Dashboard-Werte in derselben Verbindung. Fehlende oder ungültige Antworten werden pro Messwert als unbekannt behandelt. Die App summiert PV-Eingang A und B, sobald beide Werte gültig sind. Die Hausansicht zeigt die Nettolast gemäß Register. Bei einer zusätzlichen Erzeugungsquelle kann sie vom absoluten Hausverbrauch abweichen. Die App zeigt Ah direkt an. Für eine Angabe in kWh fehlt eine verlässliche geräteübergreifende Angabe zur Nennenergie. [RCT-Register](https://github.com/svalouch/python-rctclient/blob/636aabf077998f2e79f120acba3fcca160ff2026/src/rctclient/registry.py) · [evcc-Register und Vorzeichen](https://pkg.go.dev/github.com/evcc-io/rct#Identifier) · [OpenAmpere-Gerätedoku](https://github.com/Gr33ndev/OpenAmpere/blob/5f1f8a15387057e4597f42a4da4ea3d4eec5a01c/docs/devices/rct/power-storage.md)
+
+Die Android-App fragt Tages- und Gesamtzähler in Wh und Temperatur-, Strom- und Spannungswerte als Float32 ab. Für die PV-Tageserzeugung summiert sie `energy.e_dc_day[0]` und `energy.e_dc_day[1]`. Die Batterie-Gesamtzähler entsprechen `battery.stored_energy` und `battery.used_energy`. `prim_sm.state` ist ein einzelnes Byte. Die optionale Gerätesuche verwendet ausschließlich den bestehenden festen READ der Seriennummer. Die Datentypen sind mit dem Register und dessen Decoder abgeglichen. Der Abgleich mit einem konkreten Wechselrichter und seiner Firmware steht aus. [Register](https://github.com/svalouch/python-rctclient/blob/636aabf077998f2e79f120acba3fcca160ff2026/src/rctclient/registry.py) · [Decoder](https://github.com/svalouch/python-rctclient/blob/636aabf077998f2e79f120acba3fcca160ff2026/src/rctclient/utils.py)
+
+Vorzeichen und Darstellung werden mit synthetischen Testwerten geprüft. Der Referenzsimulator prüft den TCP-Austausch. Modell, Firmware und die richtungsabhängigen Werte sind am Zielgerät mit der Hersteller-App abzugleichen.
+
+Unter „Technische Messwerte“ stehen Leistung, Spannung sowie Tages- und Gesamtzähler je PV-Eingang. Auch die AC-Energiezähler des Wechselrichters und die Netzfrequenz werden direkt gelesen. Die AC-Zähler sind eigene Messgrößen. Für die gesamte PV-Erzeugung werden die beiden DC-Eingangszähler addiert, sobald beide gültig sind. Gerätename und Version der Steuerungssoftware stehen bei gültiger Antwort in der Verbindungsdiagnose. Die Autarkie- und Eigenverbrauchsquoten im Live-Bereich bleiben als Schätzungen aus den Tageszählern gekennzeichnet. [Objektregister](https://github.com/svalouch/python-rctclient/blob/636aabf077998f2e79f120acba3fcca160ff2026/src/rctclient/registry.py) · [Zuordnung zur RCT-App](https://github.com/svalouch/python-rctclient/blob/636aabf077998f2e79f120acba3fcca160ff2026/docs/inverter_app_mapping.rst)

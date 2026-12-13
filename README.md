@@ -1,14 +1,18 @@
 # RCT Monitor
 
-Android-App für eine RCT-Power-Anlage im Heimnetz. Nach einmaliger Einrichtung zeigt **Solaranlage** die aktuelle AC-Leistung am Wechselrichter. Bei einem Verbindungsfehler bleibt ein bereits gelesener Wert bis zum Schließen der App als „Letzte bekannte Leistung“ sichtbar.
+Android-App für eine RCT-Power-Anlage im Heimnetz. **Solaranlage** zeigt die aktuelle PV-Erzeugung, Netzbezug oder Einspeisung, den Nettoverbrauch im Haus und den Ladezustand der Batterie. Bewegte Punkte zeigen die Richtung aktiver Energieflüsse. Bei einem Verbindungsfehler bleiben die letzten lokal gespeicherten Werte sichtbar und die Animation pausiert.
 
 ## Einrichten
 
 1. Das Android-Handy mit dem Heim-WLAN der Anlage verbinden.
-2. In der Geräteübersicht des Routers die lokale IPv4-Adresse des Wechselrichters nachsehen.
-3. Die Adresse in **Solaranlage** eingeben und **Verbinden und speichern** antippen. Die App speichert die Adresse erst nach einem erfolgreichen Abruf. Danach fragt sie den Wechselrichter beim Öffnen und alle 30 Sekunden im Vordergrund ab.
+2. **Wechselrichter suchen** antippen und die eigene Anlage auswählen. Die Suche unterstützt private lokale IPv4-/24-Netze und lässt sich abbrechen.
+3. Für die manuelle Einrichtung **IP-Adresse eingeben** antippen. Das beendet auch eine laufende Suche. Die lokale IPv4-Adresse steht in der Geräteübersicht des Routers. **Verbinden und speichern** übernimmt die Adresse nach einem erfolgreichen Abruf.
 
-Die App braucht weder Konto noch Internetzugang oder zusätzlichen Server. Bei einer neuen Geräteadresse kann die Verbindung über **Verbindung einstellen** erneut eingerichtet werden. Ob die Anlage in diesem Heimnetz antwortet, muss vor Ort geprüft werden.
+Die App braucht weder Konto noch Internetzugang oder zusätzlichen Server. Bei einer neuen Geräteadresse sucht **Wechselrichter wiederfinden** nach der gespeicherten Seriennummer. Die App liest beim Öffnen und standardmäßig alle 30 Sekunden im Vordergrund. Das Intervall lässt sich in den Einstellungen ändern.
+
+Unter **Verlauf** stehen lokal aufgezeichnete Werte auch offline bereit. Pro Gerät und Fünf-Minuten-Intervall bleibt der letzte erfolgreiche Abruf erhalten. Die Zeitreihe lässt sich als CSV exportieren. Die Einstellungen bieten eine wiederherstellbare Sicherung der Messwerte und Anzeigeoptionen. Der [Abruf früherer Werte aus dem Geräte-Logger](docs/historical-data.md) steht noch aus. **Demo ansehen** öffnet Beispieldaten ohne Verbindung zur Anlage.
+
+Die Batteriekachel öffnet den Akkuverlauf mit Ladezustand und Kapazität. **Mehr Werte** bietet dort unter anderem Lade- und Entladeleistung, Spannung und Temperatur. Im allgemeinen Verlauf können Tageszähler und geschätzte Quoten ausgewählt werden. Die **Verbindungsdiagnose** in den Einstellungen zeigt den letzten erfolgreichen Abruf und erlaubt eine erneute Prüfung.
 
 ```powershell
 flutter pub get
@@ -17,6 +21,16 @@ flutter build apk --release
 ```
 
 Die APK unter `build/app/outputs/flutter-apk/app-release.apk` wird für die private Installation mit dem lokalen Debug-Schlüssel signiert.
+
+## Android-Integrationstest
+
+Starte in Android Studio einen separaten Emulator ohne installierten RCT Monitor. Ermittle seine Geräte-ID mit `adb devices`. Führe mit Python 3, Flutter, `adb` und `uvx` im Suchpfad das Testskript aus:
+
+```text
+python3 tool/android_e2e.py emulator-5554
+```
+
+Das Skript startet den Referenzsimulator auf `127.0.0.1:8899` und prüft auf Android die Einrichtung und die Anzeige von `0 W`. Anschließend beendet es den App-Prozess und prüft nach dem erneuten Start, dass die App mit der gespeicherten Einrichtung wieder einen Live-Wert liest. Nach dem Test entfernt das Skript die Testinstallation.
 
 ## Proof of Concept
 
@@ -39,7 +53,7 @@ uvx --from "rctclient[cli] @ git+https://github.com/svalouch/python-rctclient.gi
 - Die [Produktanforderungen](docs/requirements.md) halten den ursprünglichen Projektumfang und spätere Funktionen fest.
 - [Recherche](docs/research.md) und [Architektur](docs/architecture.md) dokumentieren Produkt- und Stack-Entscheidungen.
 - [Protokoll](docs/rct-protocol.md), [Historie](docs/historical-data.md) und [Synchronisierung](docs/synchronization.md) beschreiben die technische Grundlage.
-- [Roadmap](docs/roadmap.md) und [offene Fragen](docs/open-questions.md) halten die nächsten überprüfbaren Schritte fest. Der erste Android-Build umfasst Live-Werte und Einrichtung aus der ersten User Story. Historienimport bleibt ein Folgeschritt.
+- Die [Android-Spezifikation](specs/002-android-lan-archive/spec.md) deckt Gerätesuche und lokales Messarchiv ab. [Roadmap](docs/roadmap.md) und [offene Fragen](docs/open-questions.md) halten die nächsten überprüfbaren Schritte fest.
 
 ## Lizenz
 
