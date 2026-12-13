@@ -30,11 +30,13 @@ jobs:
           printf '%s  %s\n' "$FLUTTER_SHA256" "$RUNNER_TEMP/$archive" | sha256sum --check
           tar -xf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           printf '%s\n' "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses > "$RUNNER_TEMP/android-licenses.log" || test "${PIPESTATUS[1]}" -eq 0
-          sdkmanager "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" \
-            "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          log-accepted-android-sdk-licenses: 'false'
+          packages: >-
+            platform-tools platforms;android-35 platforms;android-36
+            build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
       - name: Analyze and test
         run: |
           flutter pub get --enforce-lockfile
