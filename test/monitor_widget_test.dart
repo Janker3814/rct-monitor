@@ -8,6 +8,7 @@ import 'package:rct_monitor/energy_flow_diagram.dart';
 import 'package:rct_monitor/energy_reading.dart';
 import 'package:rct_monitor/inverter_discovery.dart';
 import 'package:rct_monitor/main.dart';
+import 'package:rct_monitor/monitor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -99,11 +100,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getStringList('inverter')!.take(2), [
-      '192.168.10.2',
-      'AKTIV',
-    ]);
+    final restored = Monitor((_) async => throw StateError('Unexpected read'));
+    addTearDown(restored.dispose);
+    await restored.restoreSetup();
+    expect(restored.address, '192.168.10.2');
+    expect(restored.serial, 'AKTIV');
   });
 
   testWidgets('a configured inverter leaves the demo accessible in settings', (
@@ -125,15 +126,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Aktuelle Leistung'), findsOneWidget);
+    expect(find.text('Energiefluss'), findsOneWidget);
     await tester.tap(find.byTooltip('Einstellungen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Demo ansehen'));
+    final demo = find.text('Demo ansehen');
+    await tester.scrollUntilVisible(demo, 250);
+    await tester.tap(demo);
     await tester.pumpAndSettle();
     expect(find.text('Demo-Szenario'), findsOneWidget);
     await tester.tap(find.byTooltip('Startseite'));
     await tester.pumpAndSettle();
-    expect(find.text('Aktuelle Leistung'), findsOneWidget);
+    expect(find.text('Energiefluss'), findsOneWidget);
     expect(find.text('450 W'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -197,12 +200,24 @@ void main() {
     await enterAddress('8.8.8.8');
     expect(requests, isEmpty);
     await enterAddress(savedAddress);
-    expect(find.text('Aktuelle Leistung'), findsOneWidget);
+    expect(find.text('Energiefluss'), findsOneWidget);
     expect(find.text('523 W'), findsOneWidget);
-    expect(find.text('4,82 kW'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(EnergyFlowDiagram),
+        matching: find.text('4,82 kW'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Einspeisung'), findsOneWidget);
     expect(find.text('1,42 kW'), findsOneWidget);
-    expect(find.text('78 %'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(EnergyFlowDiagram),
+        matching: find.text('78 %'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Lädt · 2,20 kW'), findsOneWidget);
     expect(find.textContaining('Ah'), findsNothing);
 
@@ -210,7 +225,7 @@ void main() {
     await tap(find.byTooltip('Startseite'));
     await tester.dragFrom(const Offset(170, 160), const Offset(0, 330));
     await tester.pumpAndSettle();
-    expect(find.text('Aktuelle Leistung'), findsNothing);
+    expect(find.text('Energiefluss'), findsNothing);
     expect(find.text('Letzte bekannte Leistung'), findsOneWidget);
     expect(find.textContaining('Prüfen Sie das Heim-WLAN'), findsOneWidget);
     expect(find.text('523 W'), findsOneWidget);
@@ -232,7 +247,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('Aktuelle Leistung'), findsOneWidget);
+    expect(find.text('Energiefluss'), findsOneWidget);
     expect(find.text('0 W'), findsOneWidget);
     expect(find.textContaining('Zuletzt gelesen am'), findsOneWidget);
 
