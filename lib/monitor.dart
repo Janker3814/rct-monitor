@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:ui' show IsolateNameServer;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,7 +27,6 @@ class Monitor extends ChangeNotifier {
 
   static const _preference = 'inverter';
   static const _profilesPreference = 'inverterProfilesV2';
-  static const _readingLockName = 'rct_monitor.energy_read';
   final HuaweiReader _huaweiRead;
   final Map<String, InverterConnection> _connections = {};
   final InverterReader _read;
@@ -221,11 +218,9 @@ class Monitor extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh({bool background = false}) async {
+  Future<void> refresh() async {
     final device = _device;
-    if (device != null) {
-      await _update(device.address, config: connection, background: background);
-    }
+    if (device != null) await _update(device.address, config: connection);
   }
 
   void search({bool recover = false}) {
@@ -306,7 +301,6 @@ class Monitor extends ChangeNotifier {
   Future<bool> _update(
     String address, {
     bool save = false,
-    bool background = false,
     String? expectedSerial,
     InverterConnection config = const InverterConnection(),
   }) async {
@@ -322,21 +316,7 @@ class Monitor extends ChangeNotifier {
     busy = true;
     _notify();
 
-    ReceivePort? readingLock;
     try {
-      if (Platform.isAndroid) {
-        // Android can run a headless Flutter engine alongside the UI engine.
-        // Keep reads serialized even when the app returns to the foreground.
-        readingLock = await _acquireReadingLock(wait: !background);
-        if (readingLock == null || _disposed) return false;
-      }
-      if (_device case final device? when background) {
-        final latest = await archive?.latest(device.serial);
-        if (latest != null &&
-            DateTime.now().difference(latest.time) < EnergyArchive.resolution) {
-          return true;
-        }
-      }
       final result = config.isHuawei
           ? await _huaweiRead(
               address,
@@ -369,7 +349,7 @@ class Monitor extends ChangeNotifier {
       _readInSession = true;
       error = null;
       try {
-        await archive?.record(sample, background: background);
+        await archive?.record(sample);
         archiveError = null;
       } on Exception {
         archiveError =
@@ -395,33 +375,12 @@ class Monitor extends ChangeNotifier {
     } on Exception {
       error = 'Die Daten konnten nicht abgerufen werden.';
     } finally {
-      if (readingLock != null) {
-        IsolateNameServer.removePortNameMapping(_readingLockName);
-        readingLock.close();
-      }
       busy = false;
       _connectionFinished = null;
       finished.complete();
       _notify();
     }
     return false;
-  }
-
-  Future<ReceivePort?> _acquireReadingLock({required bool wait}) async {
-    final port = ReceivePort();
-    final elapsed = Stopwatch()..start();
-    while (!_disposed) {
-      if (IsolateNameServer.registerPortWithName(
-        port.sendPort,
-        _readingLockName,
-      )) {
-        return port;
-      }
-      if (!wait || elapsed.elapsed >= const Duration(seconds: 30)) break;
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    port.close();
-    return null;
   }
 
   void _notify() {
