@@ -19,7 +19,6 @@ import 'energy_series.dart';
 import 'history_button.dart';
 import 'history_page.dart';
 import 'inverter_discovery.dart';
-import 'live_details.dart';
 import 'monitor.dart';
 import 'rct_client.dart';
 import 'settings_page.dart';
@@ -383,12 +382,11 @@ class _MonitorPageState extends State<_MonitorPage> {
                 if (_restoring) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final localizations = MaterialLocalizations.of(context);
                 final setup = _editing || _monitor.address == null;
                 final reading = _monitor.reading;
                 final busy = _monitor.busy || _monitor.searching;
                 final error = _monitor.error;
-                final current = reading != null && error == null && !busy;
+                final current = _monitor.live;
 
                 return RefreshIndicator(
                   onRefresh: _refresh,
@@ -637,56 +635,23 @@ class _MonitorPageState extends State<_MonitorPage> {
                               child: const AppText('Zurück zur Anlage'),
                             ),
                         ] else ...[
-                          if (_monitor.connection.isHuawei)
-                            HuaweiDashboardHeader(
-                              sample: reading,
-                              live: current,
-                            )
-                          else
-                            EnergyOverview(
-                              sample: reading,
-                              live: current,
-                              label: _monitor.connection.label,
-                            ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: AppText(
-                                  reading == null
-                                      ? 'Noch kein Messwert'
-                                      : current
-                                      ? 'Energiefluss'
-                                      : 'Letzte bekannte Leistung',
-                                  style: text.titleLarge,
-                                ),
-                              ),
-                              ValueListenableBuilder<int?>(
-                                valueListenable: _secondsUntilRefresh,
-                                builder: (context, seconds, _) {
-                                  if (seconds == null) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Tooltip(
-                                    message: context.tr(
-                                      'Bis zum nächsten Abruf',
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.schedule, size: 15),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '$seconds s',
-                                          style: text.labelSmall,
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
+                          DashboardHeader(
+                            sample: reading,
+                            live: current,
+                            label:
+                                _monitor.connection.huaweiMode ==
+                                        HuaweiConnectionMode.emma ||
+                                    (reading?.energy.details.containsKey(
+                                          'siteInverterWatts',
+                                        ) ??
+                                        false)
+                                ? 'Gesamte Anlage über Huawei EMMA'
+                                : _monitor.connection.label,
+                            error: error,
+                            countdown: _secondsUntilRefresh,
                           ),
+                          const SizedBox(height: 16),
+                          AppText('Energiefluss', style: text.titleLarge),
                           const SizedBox(height: 12),
                           EnergyFlowDiagram(
                             reading: reading?.energy,
@@ -702,15 +667,14 @@ class _MonitorPageState extends State<_MonitorPage> {
                                 ? null
                                 : _openHistory,
                           ),
-                          if (_monitor.connection.isHuawei) ...[
-                            const SizedBox(height: 20),
-                            HuaweiDailySummary(
-                              reading: reading?.energy,
-                              onSeries: widget.archive == null
-                                  ? null
-                                  : _openHistory,
-                            ),
-                          ],
+                          const SizedBox(height: 12),
+                          DashboardSummary(
+                            reading: reading?.energy,
+                            showSiteTotals: _monitor.connection.isHuawei,
+                            onSeries: widget.archive == null
+                                ? null
+                                : _openHistory,
+                          ),
                           if (_wallbox.connection != null ||
                               reading?.energy.details['wallboxPresent'] ==
                                   1) ...[
@@ -723,30 +687,6 @@ class _MonitorPageState extends State<_MonitorPage> {
                               siteLive: current,
                               refreshSite: busy ? null : _refresh,
                             ),
-                          ],
-                          if (reading != null) ...[
-                            const SizedBox(height: 16),
-                            AppText(
-                              _monitor.connection.huaweiMode ==
-                                      HuaweiConnectionMode.emma
-                                  ? 'AC-Leistung der Anlage'
-                                  : 'Leistung am Wechselrichter',
-                              style: text.labelLarge,
-                            ),
-                            AppText(
-                              '${context.number(reading.energy.inverterAcWatts)} W',
-                              style: text.titleLarge,
-                            ),
-                            AppText(
-                              'Zuletzt gelesen am ${localizations.formatShortDate(reading.time.toLocal())} '
-                              'um ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(reading.time.toLocal()), alwaysUse24HourFormat: true)} Uhr',
-                              style: text.bodyLarge,
-                            ),
-                            AppText(
-                              'Gerätekennung: ${reading.energy.serial}',
-                              style: text.bodySmall,
-                            ),
-                            LiveDetails(reading: reading.energy),
                           ],
                           const SizedBox(height: 24),
                         ],
@@ -762,20 +702,18 @@ class _MonitorPageState extends State<_MonitorPage> {
                           AppText(message, style: text.bodyLarge),
                         if (_monitor.archiveError case final message?)
                           AppText(message, style: text.bodyLarge),
-                        Semantics(
-                          liveRegion: true,
-                          child: AppText(
-                            _monitor.searching
-                                ? 'Wechselrichter wird im Heimnetz gesucht …'
-                                : busy
-                                ? 'Verbindung wird geprüft …'
-                                : error ??
-                                      (setup
-                                          ? ''
-                                          : 'Mit Ihrer Anlage verbunden'),
-                            style: text.bodyLarge,
+                        if (setup || _monitor.searching)
+                          Semantics(
+                            liveRegion: true,
+                            child: AppText(
+                              _monitor.searching
+                                  ? 'Wechselrichter wird im Heimnetz gesucht …'
+                                  : busy
+                                  ? 'Verbindung wird geprüft …'
+                                  : error ?? '',
+                              style: text.bodyLarge,
+                            ),
                           ),
-                        ),
                         if (!setup) ...[
                           const SizedBox(height: 16),
                           FilledButton(

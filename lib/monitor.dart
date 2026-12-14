@@ -43,6 +43,7 @@ class Monitor extends ChangeNotifier {
   String? searchMessage;
   List<InverterCandidate> candidates = [];
   EnergySample? reading;
+  bool _readInSession = false;
   String? archiveError;
   String? error;
   bool busy = true;
@@ -56,6 +57,7 @@ class Monitor extends ChangeNotifier {
       _connections[serial] ?? const InverterConnection();
   InverterConnection get connection => connectionFor(serial);
   bool get canSearch => !connection.isHuawei;
+  bool get live => _readInSession && error == null;
   String discoveredModel(InverterCandidate device) =>
       _discovered[device]?.model ?? 'RCT Power';
 
@@ -344,6 +346,7 @@ class Monitor extends ChangeNotifier {
       }
       final sample = (energy: result, time: DateTime.now());
       reading = sample;
+      _readInSession = true;
       error = null;
       try {
         await archive?.record(sample);

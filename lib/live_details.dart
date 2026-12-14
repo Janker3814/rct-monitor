@@ -6,15 +6,23 @@ import 'energy_series.dart';
 import 'ui_text.dart';
 
 class LiveDetails extends StatelessWidget {
-  const LiveDetails({super.key, required this.reading});
+  const LiveDetails({super.key, required this.reading, this.measuredAt});
 
   final EnergyReading reading;
+  final DateTime? measuredAt;
 
   @override
   Widget build(BuildContext context) {
     final m = reading.details;
     final rows = <(String, String, EnergyAccent?)>[];
     final technical = <(String, String, EnergyAccent?)>[];
+    rows.add((
+      reading.deviceName == 'Huawei EMMA'
+          ? 'AC-Leistung der Anlage'
+          : 'Leistung am Wechselrichter',
+      '${context.number(reading.inverterAcWatts)} W',
+      EnergyAccent.solar,
+    ));
     void add(
       String label,
       String key,
@@ -82,7 +90,9 @@ class LiveDetails extends StatelessWidget {
       'kWh',
       divisor: 1000,
     );
-    add('AC-Leistung der Anlage', 'siteInverterWatts', 'W', detail: true);
+    if (reading.deviceName != 'Huawei EMMA') {
+      add('AC-Leistung der Anlage', 'siteInverterWatts', 'W', detail: true);
+    }
     add(
       'PV-Leistung des Wechselrichters',
       'inverterSolarWatts',
@@ -204,9 +214,12 @@ class LiveDetails extends StatelessWidget {
     if (m['inverterState'] case final state?) {
       rows.add(('Betriebszustand (Gerätecode)', '$state', null));
     }
-    if (rows.isEmpty && technical.isEmpty) return const SizedBox.shrink();
+    technical.add(('Gerätekennung', reading.serial, null));
     return ExpansionTile(
       title: const AppText('Weitere Messwerte'),
+      subtitle: measuredAt == null
+          ? null
+          : Text(context.readingTime(measuredAt!)),
       children: [
         for (final (label, value, accent) in rows)
           ListTile(

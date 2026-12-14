@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rct_monitor/app_settings.dart';
+import 'package:rct_monitor/dashboard_widgets.dart';
 import 'package:rct_monitor/energy_flow_diagram.dart';
 import 'package:rct_monitor/energy_reading.dart';
 import 'package:rct_monitor/inverter_discovery.dart';
@@ -137,7 +138,7 @@ void main() {
     await tester.tap(find.byTooltip('Startseite'));
     await tester.pumpAndSettle();
     expect(find.text('Energiefluss'), findsOneWidget);
-    expect(find.text('450 W'), findsOneWidget);
+    expect(find.text('450 W'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -201,7 +202,7 @@ void main() {
     expect(requests, isEmpty);
     await enterAddress(savedAddress);
     expect(find.text('Energiefluss'), findsOneWidget);
-    expect(find.text('523 W'), findsOneWidget);
+    expect(find.text('523 W'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(EnergyFlowDiagram),
@@ -225,10 +226,10 @@ void main() {
     await tap(find.byTooltip('Startseite'));
     await tester.dragFrom(const Offset(170, 160), const Offset(0, 330));
     await tester.pumpAndSettle();
-    expect(find.text('Energiefluss'), findsNothing);
-    expect(find.text('Letzte bekannte Leistung'), findsOneWidget);
+    expect(find.text('Energiefluss'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     expect(find.textContaining('Prüfen Sie das Heim-WLAN'), findsOneWidget);
-    expect(find.text('523 W'), findsOneWidget);
+    expect(find.textContaining('Letzter erfolgreicher Abruf'), findsOneWidget);
     expect(find.text('Verbindung erneut versuchen'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -238,7 +239,7 @@ void main() {
     expect(find.byType(EnergyFlowDiagram), findsOneWidget);
     expect(find.text('Anlage einrichten'), findsNothing);
     expect(find.text('523 W'), findsNothing);
-    expect(find.text('Noch kein Messwert'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     expect(find.text('0 W'), findsNothing);
     expect(requests, hasLength(3));
 
@@ -248,8 +249,8 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(find.text('Energiefluss'), findsOneWidget);
-    expect(find.text('0 W'), findsOneWidget);
-    expect(find.textContaining('Zuletzt gelesen am'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.textContaining('Letzter erfolgreicher Abruf'), findsOneWidget);
 
     await tap(find.text('Wechselrichter-Adresse ändern'));
     expect(field, findsOneWidget);
@@ -263,12 +264,74 @@ void main() {
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
     expect(requests.sublist(requests.length - 2), [wrongAddress, savedAddress]);
-    expect(find.text('0 W'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('animates live import and discharge and stops when stale', (
+  testWidgets(
+    'a pending refresh keeps the last live animation and only a failure turns the header red',
+    (tester) async {
+      // A waiting poll must not flicker to offline, and a real timeout must be
+      // announced with the previous timestamp and a home-Wi-Fi hint.
+      SharedPreferences.setMockInitialValues({
+        'inverter': ['192.168.10.2', 'TEST'],
+      });
+      const first = EnergyReading(
+        serial: 'TEST',
+        inverterAcWatts: 450,
+        solarWatts: 550,
+        gridWatts: 400,
+        homeWatts: 900,
+      );
+      final pending = Completer<EnergyReading>();
+      var reads = 0;
+      await tester.pumpWidget(
+        RctMonitorApp(read: (_) async => ++reads == 2 ? pending.future : first),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final chart = find.byType(EnergyFlowDiagram);
+      final header = find.byType(DashboardHeader);
+      final timestamp = find.textContaining('Letzter erfolgreicher Abruf');
+      expect(tester.widget<EnergyFlowDiagram>(chart).live, isTrue);
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.byTooltip('Bis zum nächsten Abruf'),
+        ),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 30));
+      expect(reads, 2);
+      expect(tester.widget<EnergyFlowDiagram>(chart).live, isTrue);
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(find.text('Live'), findsOneWidget);
+      expect(find.text('Energiefluss'), findsOneWidget);
+      pending.completeError(TimeoutException('No reply'));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<EnergyFlowDiagram>(chart).live, isFalse);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(
+        find.text('Prüfe, ob du mit deinem WLAN zu Hause verbunden bist.'),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<Text>(timestamp).style?.color,
+        Theme.of(tester.element(header)).colorScheme.error,
+      );
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(tester.widget<EnergyFlowDiagram>(chart).live, isTrue);
+      expect(find.text('Live'), findsOneWidget);
+      expect(find.text('Offline'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('keeps measured arrows visible when stale and pauses the dots', (
     tester,
   ) async {
     const reading = EnergyReading(
@@ -280,6 +343,23 @@ void main() {
       batteryWatts: 450,
       batteryCharge: .35,
     );
+
+    List<Offset> arrowTips() {
+      final chart = find.byKey(const ValueKey('energy-flow-painter'));
+      final canvas = TestRecordingCanvas();
+      tester
+          .widget<CustomPaint>(chart)
+          .painter!
+          .paint(canvas, tester.getSize(chart));
+      final tips = <Offset>[];
+      for (final call in canvas.invocations) {
+        if (call.invocation.memberName != #drawLine) continue;
+        final start = call.invocation.positionalArguments[0] as Offset;
+        final end = call.invocation.positionalArguments[1] as Offset;
+        if (start.dx != end.dx && start.dy != end.dy) tips.add(end);
+      }
+      return tips;
+    }
 
     Widget chart({required bool live}) => MaterialApp(
       locale: const Locale('de'),
@@ -300,11 +380,16 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue);
     expect(find.text('Bezug'), findsOneWidget);
     expect(find.text('Entlädt · 450 W'), findsOneWidget);
+    // Three nonzero measurements give three two-stroke arrows. Zero PV
+    // produces no direction, and a stale reading retains the same arrow tips.
+    final liveTips = arrowTips();
+    expect(liveTips, hasLength(6));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(chart(live: false));
     await tester.pumpAndSettle();
     expect(tester.hasRunningAnimations, isFalse);
+    expect(arrowTips(), liveTips);
     expect(find.text('Entlädt · 450 W'), findsOneWidget);
   });
 }

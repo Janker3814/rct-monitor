@@ -70,6 +70,9 @@ class AppText extends StatelessWidget {
 const _english = {
   'Energiefluss': 'Energy flow',
   'Bis zum nächsten Abruf': 'Until next refresh',
+  'Prüfe, ob du mit deinem WLAN zu Hause verbunden bist.':
+      'Check that you are connected to your home Wi-Fi.',
+  'Gerätekennung': 'Device ID',
   'Eingang': 'Input',
   'Ausgang': 'Output',
   'Über Huawei EMMA verbunden': 'Connected via Huawei EMMA',

@@ -38,7 +38,7 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
   );
 
   bool? _towardCenter(double? watts, {required bool positiveTowardCenter}) {
-    if (!widget.live || watts == null || watts.round() == 0) return null;
+    if (watts == null || watts.round() == 0) return null;
     return (watts > 0) == positiveTowardCenter;
   }
 
@@ -223,10 +223,12 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                     Positioned.fill(
                       child: RepaintBoundary(
                         child: CustomPaint(
+                          key: const ValueKey('energy-flow-painter'),
                           painter: _FlowPainter(
                             links,
                             _motion,
                             _motion.isAnimating,
+                            live: widget.live,
                             lightSite: lightSite,
                           ),
                         ),
@@ -467,12 +469,18 @@ class _FlowLink {
 }
 
 class _FlowPainter extends CustomPainter {
-  _FlowPainter(this.links, this.motion, this.animate, {this.lightSite = false})
-    : super(repaint: motion);
+  _FlowPainter(
+    this.links,
+    this.motion,
+    this.animate, {
+    required this.live,
+    required this.lightSite,
+  }) : super(repaint: motion);
 
   final List<_FlowLink> links;
   final AnimationController motion;
   final bool animate;
+  final bool live;
   final bool lightSite;
 
   @override
@@ -497,7 +505,7 @@ class _FlowPainter extends CustomPainter {
         ..strokeWidth = 2
         ..color = towardCenter == null
             ? (lightSite ? const Color(0xff9caea6) : const Color(0xff55736a))
-            : link.color.withValues(alpha: .60);
+            : link.color.withValues(alpha: live ? .60 : .35);
       for (double offset = 2; offset < vector.distance - 2; offset += 9) {
         canvas.drawLine(
           start + unit * offset,
@@ -509,11 +517,15 @@ class _FlowPainter extends CustomPainter {
 
       final midpoint = start + vector * .5;
       final normal = Offset(-unit.dy, unit.dx);
-      final tip = midpoint + unit * 4;
-      final tail = midpoint - unit * 3;
-      line.color = link.color;
-      canvas.drawLine(tail + normal * 3.5, tip, line);
-      canvas.drawLine(tail - normal * 3.5, tip, line);
+      final arrowSize = math.min(6.0, vector.distance / 3);
+      final tip = midpoint + unit * arrowSize;
+      final tail = midpoint - unit * (arrowSize * .65);
+      final arrow = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.4
+        ..color = link.color.withValues(alpha: live ? 1 : .65);
+      canvas.drawLine(tail + normal * (arrowSize * .7), tip, arrow);
+      canvas.drawLine(tail - normal * (arrowSize * .7), tip, arrow);
       if (animate) {
         // Spacing keeps two or three pulses on each link. Elapsed time keeps
         // their speed independent of link length and spacing.

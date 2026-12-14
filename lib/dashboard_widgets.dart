@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import 'energy_reading.dart';
@@ -6,183 +7,34 @@ import 'energy_series.dart';
 import 'ui_text.dart';
 import 'wallbox_monitor.dart';
 
-class EnergyOverview extends StatelessWidget {
-  const EnergyOverview({
+class DashboardHeader extends StatelessWidget {
+  const DashboardHeader({
     super.key,
     required this.sample,
     required this.live,
     required this.label,
+    required this.error,
+    required this.countdown,
   });
+
   final EnergySample? sample;
   final bool live;
   final String label;
+  final String? error;
+  final ValueListenable<int?> countdown;
+
   @override
   Widget build(BuildContext context) {
-    final energy = sample?.energy;
     final theme = Theme.of(context);
-    final today = energy?.details['inverterTodayWh'];
-    final charge = energy?.batteryCharge;
+    final colors = theme.colorScheme;
+    final failed = error != null;
+    final statusColor = failed
+        ? colors.error
+        : live
+        ? EnergyAccent.battery.of(context)
+        : colors.onSurfaceVariant;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            AppText(
-              'Deine Energie',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Chip(
-              avatar: Icon(live ? Icons.sensors : Icons.schedule, size: 16),
-              label: AppText(live ? 'Live' : 'Letzter Stand'),
-            ),
-          ],
-        ),
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xff174f43), Color(0xff0e302b)],
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.wb_sunny_outlined, color: Color(0xffffd78e)),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: AppText(
-                      'Solarleistung',
-                      style: TextStyle(color: Color(0xffd0e7dc)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              FittedBox(
-                alignment: Alignment.centerLeft,
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  energy?.solarWatts == null
-                      ? '—'
-                      : '${context.number(energy!.solarWatts! / 1000, decimals: 2)} kW',
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              AppText(
-                live
-                    ? 'Energie vom eigenen Dach'
-                    : 'Letzter bekannter Messwert',
-                style: const TextStyle(color: Color(0xffd0e7dc)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final narrow =
-                constraints.maxWidth < 320 ||
-                MediaQuery.textScalerOf(context).scale(14) > 20;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final (icon, title, value) in [
-                  (
-                    Icons.bolt_outlined,
-                    'AC-Ertrag heute',
-                    today == null
-                        ? '—'
-                        : '${context.number(today / 1000, decimals: 1)} kWh',
-                  ),
-                  (
-                    Icons.battery_5_bar_outlined,
-                    'Batterie',
-                    charge == null ? '—' : '${context.number(charge * 100)} %',
-                  ),
-                ])
-                  SizedBox(
-                    width: narrow
-                        ? constraints.maxWidth
-                        : (constraints.maxWidth - 12) / 2,
-                    child: Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: .5,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            icon,
-                            size: 22,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(height: 12),
-                          AppText(title, style: theme.textTheme.labelLarge),
-                          const SizedBox(height: 4),
-                          Text(
-                            value,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class HuaweiDashboardHeader extends StatelessWidget {
-  const HuaweiDashboardHeader({
-    super.key,
-    required this.sample,
-    required this.live,
-  });
-
-  final EnergySample? sample;
-  final bool live;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppText(
           'Deine Energie',
@@ -191,26 +43,113 @@ class HuaweiDashboardHeader extends StatelessWidget {
           ),
         ),
         AppText(
-          sample?.energy.details.containsKey('siteInverterWatts') ?? false
-              ? 'Gesamte Anlage über Huawei EMMA'
-              : 'Huawei SUN2000',
+          label,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: colors.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 6),
-        AppText(
-          live ? 'Live' : 'Letzter Stand',
-          style: theme.textTheme.labelMedium,
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            AppText(
+              failed
+                  ? 'Offline'
+                  : live
+                  ? 'Live'
+                  : sample != null
+                  ? 'Letzter Stand'
+                  : 'Noch kein Messwert',
+              style: theme.textTheme.labelLarge?.copyWith(color: statusColor),
+            ),
+            ValueListenableBuilder<int?>(
+              valueListenable: countdown,
+              builder: (context, seconds, _) {
+                if (seconds == null) return const SizedBox.shrink();
+                return Tooltip(
+                  message: context.tr('Bis zum nächsten Abruf'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.schedule, size: 15, color: statusColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$seconds s',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: statusColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ),
+        if (sample case final reading?) ...[
+          const SizedBox(height: 3),
+          Text(
+            '${context.tr('Letzter erfolgreicher Abruf')} · '
+            '${context.readingTime(reading.time)}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: failed ? colors.error : colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (error case final problem?) ...[
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.errorContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: colors.onErrorContainer,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: colors.onErrorContainer),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(problem),
+                          if (!problem.contains('Heim-WLAN'))
+                            const AppText(
+                              'Prüfe, ob du mit deinem WLAN zu Hause verbunden bist.',
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-class HuaweiDailySummary extends StatelessWidget {
-  const HuaweiDailySummary({super.key, required this.reading, this.onSeries});
+class DashboardSummary extends StatelessWidget {
+  const DashboardSummary({
+    super.key,
+    required this.reading,
+    required this.showSiteTotals,
+    this.onSeries,
+  });
   final EnergyReading? reading;
+  final bool showSiteTotals;
   final ValueChanged<EnergySeries>? onSeries;
 
   @override
@@ -218,48 +157,73 @@ class HuaweiDailySummary extends StatelessWidget {
     final theme = Theme.of(context);
     final data = reading?.details;
     final siteAc = data?['siteInverterTodayWh'];
+    String value(num? number, String unit, {int decimals = 2, num scale = 1}) =>
+        number == null
+        ? '—'
+        : '${context.number(number * scale, decimals: decimals)} $unit';
     final items = [
       (
-        'PV-Erzeugung heute',
-        'solarTodayWh',
+        'Solarleistung',
+        value(reading?.solarWatts, 'kW', scale: .001),
         Icons.wb_sunny_outlined,
-        EnergySeries.solarToday,
+        EnergySeries.solar,
         EnergyAccent.solar,
       ),
       (
-        'Stromverbrauch heute',
-        'homeTodayWh',
-        Icons.home_outlined,
-        EnergySeries.homeToday,
-        EnergyAccent.home,
-      ),
-      (
-        'Netzbezug heute',
-        'gridImportTodayWh',
-        Icons.south_west,
-        EnergySeries.gridImportToday,
-        EnergyAccent.grid,
-      ),
-      (
-        'Einspeisung heute',
-        'gridExportTodayWh',
-        Icons.north_east,
-        EnergySeries.gridExportToday,
-        EnergyAccent.grid,
+        'Batterie',
+        value(reading?.batteryCharge, '%', decimals: 0, scale: 100),
+        Icons.battery_std_outlined,
+        EnergySeries.charge,
+        EnergyAccent.battery,
       ),
       (
         siteAc == null ? 'AC-Ertrag heute' : 'AC-Ertrag der Anlage heute',
-        siteAc == null ? 'inverterTodayWh' : 'siteInverterTodayWh',
+        value(
+          siteAc ?? data?['inverterTodayWh'],
+          'kWh',
+          decimals: showSiteTotals ? 2 : 1,
+          scale: .001,
+        ),
         Icons.bolt_outlined,
         null,
         EnergyAccent.solar,
       ),
+      if (showSiteTotals)
+        for (final (label, key, icon, series, accent) in const [
+          (
+            'PV-Erzeugung heute',
+            'solarTodayWh',
+            Icons.wb_sunny_outlined,
+            EnergySeries.solarToday,
+            EnergyAccent.solar,
+          ),
+          (
+            'Stromverbrauch heute',
+            'homeTodayWh',
+            Icons.home_outlined,
+            EnergySeries.homeToday,
+            EnergyAccent.home,
+          ),
+          (
+            'Netzbezug heute',
+            'gridImportTodayWh',
+            Icons.south_west,
+            EnergySeries.gridImportToday,
+            EnergyAccent.grid,
+          ),
+          (
+            'Einspeisung heute',
+            'gridExportTodayWh',
+            Icons.north_east,
+            EnergySeries.gridExportToday,
+            EnergyAccent.grid,
+          ),
+        ])
+          (label, value(data?[key], 'kWh', scale: .001), icon, series, accent),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppText('Heute', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
             final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -273,7 +237,7 @@ class HuaweiDailySummary extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final (label, key, icon, series, accent) in items)
+                for (final (label, display, icon, series, accent) in items)
                   SizedBox(
                     width: width,
                     child: Card(
@@ -293,11 +257,7 @@ class HuaweiDailySummary extends StatelessWidget {
                               AppText(label, style: theme.textTheme.bodySmall),
                               const SizedBox(height: 3),
                               Text(
-                                switch (data?[key]) {
-                                  final value? =>
-                                    '${context.number(value / 1000, decimals: 2)} kWh',
-                                  null => '—',
-                                },
+                                display,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                   color: accent.of(context),
