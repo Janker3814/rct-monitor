@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ui_text.dart';
 
 import 'app_settings.dart';
+import 'background_sampling.dart';
 import 'dashboard_widgets.dart';
 import 'inverter_connection.dart';
 import 'huawei_client.dart';
@@ -26,7 +27,11 @@ import 'settings_page.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = AppSettings();
-  unawaited(settings.restore());
+  unawaited(
+    settings.restore().then(
+      (_) => scheduleBackgroundSampling(settings.backgroundSampling),
+    ),
+  );
   runApp(RctMonitorApp(archive: EnergyArchive.shared, settings: settings));
 }
 
